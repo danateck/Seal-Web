@@ -28,34 +28,35 @@ import {
 export type Obj = Record<string, any>;
 export type Dialog = { kind: string; title: string; [k: string]: any };
 export const light = {
-  bg: "#F6F5EF",
-  panel: "#fffefa",
-  ink: "#232a21",
-  muted: "#707466",
-  line: "#e5e5db",
-  brand: "#364d34",
-  soft: "#edf0e6",
+  bg: "#E9EEF2",
+  panel: "#F8FAFC",
+  ink: "#273646",
+  muted: "#5A6C7B",
+  line: "#D5DFE6",
+  brand: "#405A73",
+  soft: "#E0E8EF",
   green: "#327047",
   red: "#b24135",
   orange: "#af5e1c",
   purple: "#795399",
   gold: "#d5a65e",
-  hover: "#f0f1e9",
+  hover: "#E4EBF1",
 };
+
 export const night = {
-  bg: "#191c17",
-  panel: "#242821",
-  ink: "#f7f5eb",
-  muted: "#b6baaa",
-  line: "#3c4137",
-  brand: "#bbd2a3",
-  soft: "#323a2b",
+  bg: "#293440",
+  panel: "#354451",
+  ink: "#F0F4F8",
+  muted: "#BAC8D6",
+  line: "#536375",
+  brand: "#ABC3DA",
+  soft: "#405264",
   green: "#88d7a0",
   red: "#ff958b",
   orange: "#ffbe73",
   purple: "#d8a9ff",
   gold: "#e4b06a",
-  hover: "#30372b",
+  hover: "#405060",
 };
 export type Theme = typeof light;
 export const ctx = createContext<{
