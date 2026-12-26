@@ -175,7 +175,7 @@ export function Records({
             </h1>
             <Sub>
               {archive
-                ? "רשומות בארכיון"
+                ? (people ? "רשומות בארכיון" : "ציוד בארכיון · לצפייה בלבד")
                 : people
                   ? "לקוחות ואנשי צוות לוגיסטי"
                   : "מכשירים פעילים במחסן ואצל לקוחות"}
@@ -189,9 +189,10 @@ export function Records({
               }}
             >
               <Archive size={16} />
-              {archive ? "חזרה לפעילים" : "ארכיון"}
+              {archive ? (people ? "הצגת אנשים פעילים" : "הצגת ציוד פעיל") : "ארכיון"}
             </Btn>
             {!archive && !people && (
+
               <Btn
                 onClick={() =>
                   show({
@@ -416,10 +417,11 @@ function readable(value: string, s: View) {
 }
 export function Logs({ id, admin = false }: { id?: string; admin?: boolean }) {
   const { s, t, show, call } = useApp(),
+    [recent, setRecent] = useState(true),
     [list, set] = useState<Log[]>([]),
     [more, setMore] = useState(false);
   async function load(start = 0) {
-    const r = await call({ op: "logs", ref: id, skip: start });
+    const r = await call({ op: "logs", ref: id, skip: start, recent });
     if (r) {
       set(start ? [...list, ...r.rows] : r.rows);
       setMore(r.more);
@@ -427,11 +429,18 @@ export function Logs({ id, admin = false }: { id?: string; admin?: boolean }) {
   }
   useEffect(() => {
     load();
-  }, [s.config.revision, id]);
+  }, [s.config.revision, id, recent]);
   return (
     <div style={{ ...stack, gap: 8 }}>
+      <div style={row}>
+        <Sub>{recent ? "30 הימים האחרונים לפי מועד הרישום" : "כל התקופות"}</Sub>
+        <Btn onClick={() => { set([]); setMore(false); setRecent(!recent); }}>
+          {recent ? "הצגת כל התקופות" : "הצגת 30 הימים האחרונים"}
+        </Btn>
+      </div>
       {!list.length && <Empty>אין פעילות להצגה</Empty>}
       {list.map((l) => (
+
         <details key={l.id} style={{ padding: 12, borderBottom: line(t) }}>
           <summary style={{ cursor: "pointer" }}>
             <b>{l.title}</b> · <bdi>{l.subject}</bdi>{" "}

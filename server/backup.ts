@@ -6,6 +6,8 @@ import {
   day,
   who,
   key,
+  personalPattern,
+  serialPattern,
   fieldError,
   actions,
   type State,
@@ -284,13 +286,15 @@ export function importIssues(s: State, data: ImportData) {
         v: string[] = [];
       if (![a, b, c, d].every((x) => x?.trim())) v.push("שדות חובה חסרים");
       if (t === "people") {
-        if (!/^\d+$/.test(a)) v.push("מספר אישי לא תקין");
+        if (!personalPattern.test(a ?? "")) v.push("נדרשות לפחות 6 ספרות במספר האישי");
         if (nums.has(a)) v.push("מספר אישי כפול");
         nums.add(a);
         active.add(a);
       } else {
+        if (!serialPattern.test(a ?? "")) v.push("מספר צ׳ חייב להכיל ספרות בלבד");
         if (serials.has(key(a))) v.push("מספר צ׳ כפול");
         serials.add(key(a));
+
         if (!s.models.some((m) => m.name === b)) v.push("דגם לא מוכר");
         if (!s.skus.some((m) => m.key === c)) v.push("מק״ט לא מוכר");
         if (!active.has(d)) v.push("המוסר לא פעיל");

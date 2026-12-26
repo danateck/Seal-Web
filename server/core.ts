@@ -7,6 +7,8 @@ import {
 } from "node:crypto";
 import { masterDigest } from "./master";
 import {
+  personalPattern,
+  serialPattern,
   actions,
   approver,
   columns,
@@ -46,13 +48,30 @@ export function hash(code: string) {
   const salt = randomBytes(16).toString("hex");
   return salt + ":" + scryptSync(str(code), salt, 32).toString("hex");
 }
+function personalNumber(value: unknown) {
+  const num = str(value);
+  check(personalPattern.test(num), "מספר אישי חייב להכיל לפחות 6 ספרות בלבד");
+  return num;
+}
+function equipmentNumber(value: unknown) {
+  const serial = str(value);
+  check(serialPattern.test(serial), "מספר צ׳ חייב להכיל ספרות בלבד");
+  return serial;
+}
+function isMaster(pin: string) {
+  return timingSafeEqual(
+    createHash("sha256").update(pin).digest(),
+    Buffer.from(masterDigest, "hex"),
+  );
+}
 export function admin(s: State, code: string) {
   const [salt, digest] = s.config.hash.split(":");
   const pin = str(code, "נדרש קוד מנהל");
   check(
-    createHash("sha256").update(pin).digest("hex") === masterDigest ||
+    isMaster(pin) ||
       timingSafeEqual(scryptSync(pin, salt, 32), Buffer.from(digest, "hex")),
     "קוד המנהל שגוי",
+
   );
 }
 export function actor(s: State, num: string) {
@@ -263,7 +282,7 @@ export function setup(s: State, b: Payload) {
   check(!s.config.hash && !s.people.length, "המערכת כבר הוגדרה");
   const p: Person = {
     id: uid(),
-    num: str(b.num),
+    num: personalNumber(b.num),
     name: str(b.name),
     role: "אפסנאי",
     unit: str(b.unit),
@@ -272,6 +291,7 @@ export function setup(s: State, b: Payload) {
     notes: [],
     extra: {},
   };
+  check(!isMaster(str(b.code)), "יש לבחור קוד מנהל אחר");
   s.config.hash = hash(b.code);
   s.people.push(p);
   audit(s, who(p), "הגדרה ראשונית", who(p), [p.id]);
@@ -369,7 +389,7 @@ export function apply(s: State, b: Payload) {
       from = active(b.from).id;
       x = {
         id: uid(),
-        serial: str(b.serial),
+        serial: equipmentNumber(b.serial),
         model: b.model,
         sku: b.sku,
         holder: null,
@@ -475,7 +495,7 @@ export function apply(s: State, b: Payload) {
       const p: Person = {
         id: old?.id || uid(),
         name: str(b.name),
-        num: str(b.num),
+        num: personalNumber(b.num),
         role: str(b.role),
         unit: str(b.unit),
         staff: !!b.staff,
@@ -483,7 +503,6 @@ export function apply(s: State, b: Payload) {
         notes: old?.notes || [],
         archived: false,
       };
-      check(/^\d+$/.test(p.num), "מספר אישי יכיל ספרות בלבד");
       if (
         (old && (old.name !== p.name || old.num !== p.num)) ||
         p.staff !== (old?.staff || false) ||
@@ -522,7 +541,7 @@ export function apply(s: State, b: Payload) {
       if (b.op === "edit") {
         secure();
         Object.assign(x, {
-          serial: str(b.serial),
+          serial: equipmentNumber(b.serial),
           model: b.model,
           sku: b.sku,
           extra: extras(s, "items", b.extra, x.extra),
@@ -667,9 +686,12 @@ export function apply(s: State, b: Payload) {
           break;
         }
         case "code":
-          c.hash = hash(str(b.newCode));
+          check(isMaster(str(b.code)), "לשינוי קוד נדרש קוד מנהל ראשי");
+          check(!isMaster(str(b.newCode)), "יש לבחור קוד מנהל אחר");
+          c.hash = hash(b.newCode);
           log("שינוי קוד מנהל");
           break;
+
         case "folder":
           log("שינוי תיקיית גיבוי", b.folder, [], {
             לפני: c.folder,

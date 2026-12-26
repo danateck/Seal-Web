@@ -35,7 +35,7 @@ import {
   importRows,
   type ImportData,
 } from "./backup";
-import { who, type State } from "../src/model";
+import { recentWindow, who, type State } from "../src/model";
 const port = 4317,
   host = "127.0.0.1";
 let warning = "",
@@ -91,7 +91,7 @@ function view(rev?: number) {
           p.status === "open" ||
           (p.kind === "transfer" &&
             p.status === "done" &&
-            Date.parse(p.ended!) > Date.now() - 7 * 86400000),
+            Date.parse(p.ended!) > Date.now() - recentWindow),
       ),
       logs: logs.slice(0, 6),
     },
@@ -105,9 +105,13 @@ async function api(b: Payload) {
   }
   if (b.op === "errors") return errors();
   if (b.op === "logs") {
-    const list = b.ref
+    const source = b.ref
       ? current.history.filter((l) => l.refs.includes(b.ref))
       : current.logs;
+    const since = Date.now() - recentWindow;
+    const list = b.recent === true
+      ? source.filter((entry) => Date.parse(entry.recorded) > since)
+      : source;
     const start = Number(b.skip || 0);
     return {
       rows: list.slice(start, start + 30),
@@ -205,6 +209,8 @@ async function api(b: Payload) {
         check(p.candidate && b.op === "restore", "קובץ שחזור חסר");
         const before = s;
         s = structuredClone(p.candidate);
+        // A snapshot must not silently replace the active administrator code.
+        s.config.hash = before.config.hash;
         s.config.folder = before.config.folder;
         s.backups = [
           ...before.backups,

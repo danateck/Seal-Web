@@ -12,10 +12,10 @@ import {
 import { next, day } from "../src/model";
 function fixture() {
   let s = empty("C:\\SEAL");
-  setup(s, { name: "מנהל ניסוי", unit: "א", num: "001", code: "testing" });
+  setup(s, { name: "מנהל ניסוי", unit: "א", num: "000001", code: "testing" });
   function doIt(op: string, b: Payload = {}) {
     const copy = structuredClone(s);
-    apply(copy, { op, actor: "001", ...b });
+    apply(copy, { op, actor: "000001", ...b });
     validate(copy);
     s = copy;
   }
@@ -23,18 +23,19 @@ function fixture() {
     doIt(op, { code: "testing", ...b });
   manage("catalog", { name: "Device" });
   manage("catalog", { skuMode: true, key: "0001", description: "Type" });
-  for (const num of ["002", "003"])
+  for (const num of ["000002", "000003"])
     doIt("person", { name: "אדם " + num, num, unit: "ב", role: "חבר" });
   const [staff, a, b] = s.people.map((x) => x.id);
   const item = {
-    serial: "a-001",
+    serial: "00123",
     sku: s.skus[0].id,
     model: s.models[0].id,
     from: a,
   };
-  function vote(ok = true, actor = "001") {
+  function vote(ok = true, actor = "000001") {
     const f = s.flows.find((f) => f.status === "open")!;
     doIt(ok ? "approve" : "reject", { actor, id: f.id, step: next(f)!.id });
+
   }
   function intake() {
     doIt("intake", item);
@@ -138,13 +139,14 @@ test("unique personal number, archive, restoration and controlled changes", () =
   const p = f.s.people[1];
   assert.throws(() => doIt("person", { ...p, id: undefined }));
   doIt("togglePerson", { id: a });
-  assert.throws(() => manage("person", { ...p, num: "009" }));
-  manage("person", { ...p, num: "009", confirmNumber: true });
+  assert.throws(() => manage("person", { ...p, num: "000009" }));
+  manage("person", { ...p, num: "000009", confirmNumber: true });
   doIt("issue", { id, to: a });
   f.vote();
-  manage("person", { ...p, name: "חדש", num: "009" });
+  manage("person", { ...p, name: "חדש", num: "000009" });
   assert.equal(f.s.items[0].holder, a);
 });
+
 test("event time restrictions and previous note versions, audit deletion retains history", () => {
   const f = fixture(),
     id = f.intake(),
@@ -164,20 +166,22 @@ test("event time restrictions and previous note versions, audit deletion retains
 });
 test("manager code, staff authorization and model / SKU changes", () => {
   const f = fixture(),
-    id = f.intake(),
+  id = f.intake(),
     { manage, doIt } = f;
-  assert.throws(() => doIt("fault", { id, actor: "002" }));
+  assert.throws(() => doIt("fault", { id, actor: "000002" }));
   assert.throws(() => doIt("edit", { ...f.item, id }));
   assert.throws(() =>
+
     manage("catalog", { id: f.item.sku, skuMode: true, remove: true }),
   );
   manage("catalog", { id: f.item.model, name: "Updated" });
   assert.equal(f.s.models[0].name, "Updated");
-  manage("code", { newCode: "new test" });
-  assert.throws(() => admin(f.s, "testing"));
-  admin(f.s, "new test");
+  assert.throws(() => manage("code", { newCode: "new test" }), /ראשי/);
+  admin(f.s, "testing");
+  assert.throws(() => admin(f.s, "new test"));
 });
 test("required custom fields, options, order and historical retention", () => {
+
   const f = fixture(),
     { manage, doIt, item } = f;
   const field = {
@@ -197,4 +201,18 @@ test("required custom fields, options, order and historical retention", () => {
   manage("fields", { table: "items", fields: [] });
   assert.equal(f.s.items[0].extra[field.id], "red");
   assert(!f.s.config.layouts.items.some((c) => c.key === field.id));
+});
+
+test("numeric identifiers preserve leading zeroes", () => {
+  const f = fixture();
+  for (const num of ["12345", "12345x", "12.345", "-123456"]) {
+    assert.throws(() => setup(empty("test"), { num, name: "x", unit: "y", code: "demo" }));
+    assert.throws(() => f.doIt("person", { num, name: "x", unit: "y", role: "z" }));
+  }
+  for (const serial of ["1e3", "A-123", "12.3", "-1"]) {
+    assert.throws(() => f.doIt("intake", { ...f.item, serial }));
+  }
+  const id = f.intake();
+  assert.equal(f.s.items[0].serial, "00123");
+  assert.throws(() => f.manage("edit", { ...f.item, id, serial: "A" }));
 });

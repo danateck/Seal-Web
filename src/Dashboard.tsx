@@ -31,9 +31,10 @@ import {
   num,
   stamp,
 } from "./ui";
-import { approver, next, type Item, type Flow } from "./model";
+import { recentWindow, approver, next, type Item, type Flow } from "./model";
 export function Contours() {
   return (
+
     <svg
       viewBox="0 0 260 180"
       preserveAspectRatio="xMinYMid slice"
@@ -80,9 +81,12 @@ export function Dashboard() {
   const stock = items.filter((i) => !i.holder),
     held = items.filter((i) => i.holder),
     pending = s.flows.filter((p) => p.status === "open"),
-    transfers = s.flows.filter((p) => p.status === "done");
+    since = Date.now() - recentWindow,
+    recentLogs = s.logs.filter((l) => Date.parse(l.recorded) > since),
+    transfers = s.flows.filter((p) => p.status === "done" && Date.parse(p.ended!) > since);
   const cards = [
     { label: "במחסן", rows: stock, icon: Warehouse, color: t.green },
+
     { label: "אצל אנשים", rows: held, icon: UsersRound, color: t.brand },
     {
       label: "לא עובדים",
@@ -370,23 +374,26 @@ export function Dashboard() {
               paddingTop: 15,
               borderRadius: 0,
             }}
-            onClick={() => flowList("העברות בשבעת הימים האחרונים", transfers)}
+            onClick={() => flowList("העברות ב־30 הימים האחרונים", transfers)}
           >
             <span style={row}>
               <ArrowRightLeft size={17} />
-              העברות בשבוע האחרון
+              העברות ב־30 הימים האחרונים
             </span>
             <b>{transfers.length}</b>
+
           </Btn>
         </section>
         <section style={{ ...box(t), ...stack, gap: 8 }}>
           <div style={{ ...between, marginBottom: 4 }}>
-            <H>פעילות אחרונה</H>
+            <H>פעילות ב־30 הימים האחרונים</H>
             <History size={19} color={t.muted} />
           </div>
-          {s.logs.slice(0, 5).map((l) => (
+          {!recentLogs.length && <Empty>אין פעילות בתקופה זו</Empty>}
+          {recentLogs.slice(0, 5).map((l) => (
             <Btn
               key={l.id}
+
               mode="flat"
               onClick={() =>
                 show({ kind: "logs", title: "יומן פעילות", wide: true })
@@ -427,9 +434,10 @@ export function Dashboard() {
                   </Sub>
                 </div>
               </div>
-              <Sub style={{ fontSize: 12 }}>{stamp(l.recorded).slice(-5)}</Sub>
+              <Sub style={{ fontSize: 12 }}>{stamp(l.recorded)}</Sub>
             </Btn>
           ))}
+
           <Btn
             mode="flat"
             style={{ marginTop: "auto", alignSelf: "start" }}
@@ -437,9 +445,10 @@ export function Dashboard() {
               show({ kind: "logs", title: "יומן פעילות", wide: true })
             }
           >
-            ליומן המלא
+            לכל האירועים
             <ArrowLeft size={16} />
           </Btn>
+
         </section>
       </div>
       <section style={{ ...box(t), ...stack }}>

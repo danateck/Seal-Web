@@ -1,4 +1,8 @@
 import { z } from "zod";
+// enforce on input, while keeping existing records and backups readable.
+export const personalPattern = /^[0-9]{6,}$/;
+export const serialPattern = /^[0-9]+$/;
+export const recentWindow = 30 * 86400000;
 export const actions = {
   intake: "קליטת ציוד",
   issue: "מסירה ללקוח",

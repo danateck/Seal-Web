@@ -103276,7 +103276,7 @@ var require_excel = __commonJS({
 var import_node_http = __toESM(require("node:http"), 1);
 var import_node_fs3 = __toESM(require("node:fs"), 1);
 var import_node_path3 = __toESM(require("node:path"), 1);
-var import_node_child_process = require("node:child_process");
+var import_node_child_process2 = require("node:child_process");
 var import_node_crypto4 = require("node:crypto");
 
 // node_modules/zod/v4/classic/external.js
@@ -123000,9 +123000,12 @@ function date4(params) {
 var import_node_crypto = require("node:crypto");
 
 // server/master.ts
-var masterDigest = "a45382779c7e2a2b0e4741b18fc88b81017e5f0b47c2da07cbec7fdd3fcd210b";
+var masterDigest = "d0ea4f3a48282ef22a2ba1a3f0a018ce1f9e9d6f45d9541e945678630555cc7c";
 
 // src/model.ts
+var personalPattern = /^[0-9]{6,}$/;
+var serialPattern = /^[0-9]+$/;
+var recentWindow = 30 * 864e5;
 var actions = {
   intake: "\u05E7\u05DC\u05D9\u05D8\u05EA \u05E6\u05D9\u05D5\u05D3",
   issue: "\u05DE\u05E1\u05D9\u05E8\u05D4 \u05DC\u05DC\u05E7\u05D5\u05D7",
@@ -123167,11 +123170,27 @@ function hash2(code) {
   const salt = (0, import_node_crypto.randomBytes)(16).toString("hex");
   return salt + ":" + (0, import_node_crypto.scryptSync)(str(code), salt, 32).toString("hex");
 }
+function personalNumber(value) {
+  const num = str(value);
+  check2(personalPattern.test(num), "\u05DE\u05E1\u05E4\u05E8 \u05D0\u05D9\u05E9\u05D9 \u05D7\u05D9\u05D9\u05D1 \u05DC\u05D4\u05DB\u05D9\u05DC \u05DC\u05E4\u05D7\u05D5\u05EA 6 \u05E1\u05E4\u05E8\u05D5\u05EA \u05D1\u05DC\u05D1\u05D3");
+  return num;
+}
+function equipmentNumber(value) {
+  const serial = str(value);
+  check2(serialPattern.test(serial), "\u05DE\u05E1\u05E4\u05E8 \u05E6\u05F3 \u05D7\u05D9\u05D9\u05D1 \u05DC\u05D4\u05DB\u05D9\u05DC \u05E1\u05E4\u05E8\u05D5\u05EA \u05D1\u05DC\u05D1\u05D3");
+  return serial;
+}
+function isMaster(pin) {
+  return (0, import_node_crypto.timingSafeEqual)(
+    (0, import_node_crypto.createHash)("sha256").update(pin).digest(),
+    Buffer.from(masterDigest, "hex")
+  );
+}
 function admin(s, code) {
   const [salt, digest] = s.config.hash.split(":");
   const pin = str(code, "\u05E0\u05D3\u05E8\u05E9 \u05E7\u05D5\u05D3 \u05DE\u05E0\u05D4\u05DC");
   check2(
-    (0, import_node_crypto.createHash)("sha256").update(pin).digest("hex") === masterDigest || (0, import_node_crypto.timingSafeEqual)((0, import_node_crypto.scryptSync)(pin, salt, 32), Buffer.from(digest, "hex")),
+    isMaster(pin) || (0, import_node_crypto.timingSafeEqual)((0, import_node_crypto.scryptSync)(pin, salt, 32), Buffer.from(digest, "hex")),
     "\u05E7\u05D5\u05D3 \u05D4\u05DE\u05E0\u05D4\u05DC \u05E9\u05D2\u05D5\u05D9"
   );
 }
@@ -123354,7 +123373,7 @@ function setup(s, b) {
   check2(!s.config.hash && !s.people.length, "\u05D4\u05DE\u05E2\u05E8\u05DB\u05EA \u05DB\u05D1\u05E8 \u05D4\u05D5\u05D2\u05D3\u05E8\u05D4");
   const p = {
     id: (0, import_node_crypto.randomUUID)(),
-    num: str(b.num),
+    num: personalNumber(b.num),
     name: str(b.name),
     role: "\u05D0\u05E4\u05E1\u05E0\u05D0\u05D9",
     unit: str(b.unit),
@@ -123363,6 +123382,7 @@ function setup(s, b) {
     notes: [],
     extra: {}
   };
+  check2(!isMaster(str(b.code)), "\u05D9\u05E9 \u05DC\u05D1\u05D7\u05D5\u05E8 \u05E7\u05D5\u05D3 \u05DE\u05E0\u05D4\u05DC \u05D0\u05D7\u05E8");
   s.config.hash = hash2(b.code);
   s.people.push(p);
   audit(s, who(p), "\u05D4\u05D2\u05D3\u05E8\u05D4 \u05E8\u05D0\u05E9\u05D5\u05E0\u05D9\u05EA", who(p), [p.id]);
@@ -123446,7 +123466,7 @@ function apply(s, b) {
       from = active(b.from).id;
       x = {
         id: (0, import_node_crypto.randomUUID)(),
-        serial: str(b.serial),
+        serial: equipmentNumber(b.serial),
         model: b.model,
         sku: b.sku,
         holder: null,
@@ -123551,7 +123571,7 @@ function apply(s, b) {
       const p = {
         id: old?.id || (0, import_node_crypto.randomUUID)(),
         name: str(b.name),
-        num: str(b.num),
+        num: personalNumber(b.num),
         role: str(b.role),
         unit: str(b.unit),
         staff: !!b.staff,
@@ -123559,7 +123579,6 @@ function apply(s, b) {
         notes: old?.notes || [],
         archived: false
       };
-      check2(/^\d+$/.test(p.num), "\u05DE\u05E1\u05E4\u05E8 \u05D0\u05D9\u05E9\u05D9 \u05D9\u05DB\u05D9\u05DC \u05E1\u05E4\u05E8\u05D5\u05EA \u05D1\u05DC\u05D1\u05D3");
       if (old && (old.name !== p.name || old.num !== p.num) || p.staff !== (old?.staff || false) || old?.staff && p.role !== old.role)
         secure();
       if (old && old.num !== p.num)
@@ -123593,7 +123612,7 @@ function apply(s, b) {
       if (b.op === "edit") {
         secure();
         Object.assign(x, {
-          serial: str(b.serial),
+          serial: equipmentNumber(b.serial),
           model: b.model,
           sku: b.sku,
           extra: extras(s, "items", b.extra, x.extra)
@@ -123718,7 +123737,9 @@ function apply(s, b) {
           break;
         }
         case "code":
-          c.hash = hash2(str(b.newCode));
+          check2(isMaster(str(b.code)), "\u05DC\u05E9\u05D9\u05E0\u05D5\u05D9 \u05E7\u05D5\u05D3 \u05E0\u05D3\u05E8\u05E9 \u05E7\u05D5\u05D3 \u05DE\u05E0\u05D4\u05DC \u05E8\u05D0\u05E9\u05D9");
+          check2(!isMaster(str(b.newCode)), "\u05D9\u05E9 \u05DC\u05D1\u05D7\u05D5\u05E8 \u05E7\u05D5\u05D3 \u05DE\u05E0\u05D4\u05DC \u05D0\u05D7\u05E8");
+          c.hash = hash2(b.newCode);
           log2("\u05E9\u05D9\u05E0\u05D5\u05D9 \u05E7\u05D5\u05D3 \u05DE\u05E0\u05D4\u05DC");
           break;
         case "folder":
@@ -123757,6 +123778,7 @@ function apply(s, b) {
 }
 
 // server/store.ts
+var import_node_child_process = require("node:child_process");
 var import_mongodb = __toESM(require_lib3(), 1);
 var import_node_crypto2 = require("node:crypto");
 var import_node_fs = __toESM(require("node:fs"), 1);
@@ -123930,6 +123952,31 @@ async function load() {
   s.flows.reverse();
   current = s;
 }
+var nextServiceCheck = 0;
+function requestServiceStart() {
+  if (process.platform !== "win32" || process.env.SEAL_AUTO_START_MONGO !== "1" || mongoPort !== 27017 || Date.now() < nextServiceCheck) return;
+  nextServiceCheck = Date.now() + 6e4;
+  const shell = import_node_path.default.join(
+    process.env.SystemRoot || "C:/Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe"
+  );
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$svc = Get-Service -Name 'MongoDB'",
+    "if ($svc.Status -eq 'Stopped') { Start-Service -InputObject $svc }"
+  ].join("; ");
+  (0, import_node_child_process.execFile)(
+    shell,
+    ["-NoProfile", "-NonInteractive", "-Command", script],
+    { windowsHide: true, timeout: 12e3 },
+    (err) => {
+      if (err) report(new Error("\u05D4\u05E4\u05E2\u05DC\u05EA \u05E9\u05D9\u05E8\u05D5\u05EA MongoDB \u05E0\u05DB\u05E9\u05DC\u05D4. \u05D9\u05E9 \u05DC\u05D1\u05D3\u05D5\u05E7 \u05D0\u05EA \u05E9\u05DD \u05D4\u05E9\u05D9\u05E8\u05D5\u05EA \u05D5\u05D4\u05D4\u05E8\u05E9\u05D0\u05D5\u05EA."));
+    }
+  );
+}
 async function probe(manual = false) {
   if (connected) {
     try {
@@ -123941,7 +123988,8 @@ async function probe(manual = false) {
     return;
   }
   if (manual) tries = 0;
-  if (!manual && (tries >= 5 || Date.now() - lastTry < 9950)) return;
+  const delay = tries >= 5 ? 3e4 : 9950;
+  if (!manual && Date.now() - lastTry < delay) return;
   tries++;
   lastTry = Date.now();
   try {
@@ -123954,6 +124002,7 @@ async function probe(manual = false) {
     const start = lastTry;
     await stop(e);
     lastTry = start;
+    if (tries >= 5) requestServiceStart();
   }
 }
 function folderCheck(folder) {
@@ -124210,11 +124259,12 @@ function importIssues(s, data) {
       const [a, b, c, d, e, f] = row, v = [];
       if (![a, b, c, d].every((x) => x?.trim())) v.push("\u05E9\u05D3\u05D5\u05EA \u05D7\u05D5\u05D1\u05D4 \u05D7\u05E1\u05E8\u05D9\u05DD");
       if (t === "people") {
-        if (!/^\d+$/.test(a)) v.push("\u05DE\u05E1\u05E4\u05E8 \u05D0\u05D9\u05E9\u05D9 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF");
+        if (!personalPattern.test(a ?? "")) v.push("\u05E0\u05D3\u05E8\u05E9\u05D5\u05EA \u05DC\u05E4\u05D7\u05D5\u05EA 6 \u05E1\u05E4\u05E8\u05D5\u05EA \u05D1\u05DE\u05E1\u05E4\u05E8 \u05D4\u05D0\u05D9\u05E9\u05D9");
         if (nums.has(a)) v.push("\u05DE\u05E1\u05E4\u05E8 \u05D0\u05D9\u05E9\u05D9 \u05DB\u05E4\u05D5\u05DC");
         nums.add(a);
         active.add(a);
       } else {
+        if (!serialPattern.test(a ?? "")) v.push("\u05DE\u05E1\u05E4\u05E8 \u05E6\u05F3 \u05D7\u05D9\u05D9\u05D1 \u05DC\u05D4\u05DB\u05D9\u05DC \u05E1\u05E4\u05E8\u05D5\u05EA \u05D1\u05DC\u05D1\u05D3");
         if (serials.has(key(a))) v.push("\u05DE\u05E1\u05E4\u05E8 \u05E6\u05F3 \u05DB\u05E4\u05D5\u05DC");
         serials.add(key(a));
         if (!s.models.some((m) => m.name === b)) v.push("\u05D3\u05D2\u05DD \u05DC\u05D0 \u05DE\u05D5\u05DB\u05E8");
@@ -124311,7 +124361,7 @@ function view(rev) {
       ...rest,
       config: safe,
       flows: flows.filter(
-        (p) => p.status === "open" || p.kind === "transfer" && p.status === "done" && Date.parse(p.ended) > Date.now() - 7 * 864e5
+        (p) => p.status === "open" || p.kind === "transfer" && p.status === "done" && Date.parse(p.ended) > Date.now() - recentWindow
       ),
       logs: logs.slice(0, 6)
     }
@@ -124325,7 +124375,9 @@ async function api(b) {
   }
   if (b.op === "errors") return errors();
   if (b.op === "logs") {
-    const list = b.ref ? current.history.filter((l2) => l2.refs.includes(b.ref)) : current.logs;
+    const source = b.ref ? current.history.filter((l2) => l2.refs.includes(b.ref)) : current.logs;
+    const since = Date.now() - recentWindow;
+    const list = b.recent === true ? source.filter((entry) => Date.parse(entry.recorded) > since) : source;
     const start = Number(b.skip || 0);
     return {
       rows: list.slice(start, start + 30),
@@ -124346,7 +124398,7 @@ async function api(b) {
       import_node_path3.default.isAbsolute(row.path) && !/^[/\\]{2}/.test(row.path) && import_node_fs3.default.existsSync(row.path),
       "\u05D4\u05E7\u05D5\u05D1\u05E5 \u05D0\u05D9\u05E0\u05D5 \u05D6\u05DE\u05D9\u05DF"
     );
-    const proc = (0, import_node_child_process.spawn)("explorer.exe", ["/select,", import_node_path3.default.resolve(row.path)], {
+    const proc = (0, import_node_child_process2.spawn)("explorer.exe", ["/select,", import_node_path3.default.resolve(row.path)], {
       detached: true,
       stdio: "ignore"
     });
@@ -124413,6 +124465,7 @@ async function api(b) {
         check2(p.candidate && b.op === "restore", "\u05E7\u05D5\u05D1\u05E5 \u05E9\u05D7\u05D6\u05D5\u05E8 \u05D7\u05E1\u05E8");
         const before = s;
         s = structuredClone(p.candidate);
+        s.config.hash = before.config.hash;
         s.config.folder = before.config.folder;
         s.backups = [
           ...before.backups,

@@ -255,8 +255,10 @@ export function Field({
   focus,
   required,
   list,
+  digits,
 }: {
   label?: string;
+
   value: any;
   set: (v: string) => void;
   type?: string;
@@ -266,8 +268,10 @@ export function Field({
   focus?: boolean;
   required?: boolean;
   list?: string;
+  digits?: "num" | "serial";
 }) {
   const { t } = useApp();
+
   const props = {
     value: value ?? "",
     onChange: (e: any) => set(e.target.value),
@@ -317,6 +321,9 @@ export function Field({
         <input
           {...props}
           list={list}
+          inputMode={digits ? "numeric" : undefined}
+          pattern={digits === "num" ? "[0-9]{6,}" : digits ? "[0-9]+" : undefined}
+          title={digits === "num" ? "לפחות 6 ספרות" : digits ? "ספרות בלבד" : undefined}
           type={type}
           step={type === "number" ? "any" : undefined}
           placeholder={hint}
@@ -445,6 +452,7 @@ export function useForm(initial: Obj = {}) {
   ) => (
     <Field
       key={k}
+      digits={k === "num" || k === "serial" ? k : undefined}
       label={label}
       value={b[k]}
       set={(v) => set(k, v)}
@@ -527,7 +535,7 @@ export function Confirm({
           {protectedOp && (
             <>
               <LockKeyhole size={19} />
-              {input("code", "קוד מנהל", { required: true, type: "password" })}
+              {input("code", body.op === "code" ? "קוד מנהל ראשי" : "קוד מנהל", { required: true, type: "password" })}
             </>
           )}
         </>

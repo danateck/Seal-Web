@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { MongoClient } from "mongodb";
 import { randomUUID as uid } from "node:crypto";
+
 import fs from "node:fs";
 import path from "node:path";
 import { homedir } from "node:os";
@@ -195,8 +197,26 @@ async function load() {
   s.flows.reverse();
   current = s;
 }
+let nextServiceCheck = 0;
+function requestServiceStart() {
+  if (process.platform !== "win32" || process.env.SEAL_AUTO_START_MONGO !== "1" ||
+      mongoPort !== 27017 || Date.now() < nextServiceCheck) return;
+  nextServiceCheck = Date.now() + 60000;
+  const shell = path.join(process.env.SystemRoot || "C:/Windows",
+    "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$svc = Get-Service -Name 'MongoDB'",
+    "if ($svc.Status -eq 'Stopped') { Start-Service -InputObject $svc }",
+  ].join("; ");
+  execFile(shell, ["-NoProfile", "-NonInteractive", "-Command", script],
+    { windowsHide: true, timeout: 12000 }, (err) => {
+      if (err) report(new Error("הפעלת שירות MongoDB נכשלה. יש לבדוק את שם השירות וההרשאות."));
+    });
+}
 export async function probe(manual = false) {
   if (connected) {
+
     try {
       await db.db("SEAL_System").command({ ping: 1 });
     } catch (e) {
@@ -204,11 +224,14 @@ export async function probe(manual = false) {
       await stop(e);
     }
     return;
+  
   }
   if (manual) tries = 0;
-  if (!manual && (tries >= 5 || Date.now() - lastTry < 9950)) return;
+  const delay = tries >= 5 ? 30000 : 9950;
+  if (!manual && Date.now() - lastTry < delay) return;
   tries++;
   lastTry = Date.now();
+
   try {
     db = client();
     await db.connect();
@@ -219,8 +242,10 @@ export async function probe(manual = false) {
     const start = lastTry;
     await stop(e);
     lastTry = start;
+    if (tries >= 5) requestServiceStart();
   }
 }
+
 export function folderCheck(folder: string) {
   if (!path.isAbsolute(folder) || /^[/\\]{2}/.test(folder))
     throw Error("נדרשת תיקייה מקומית עם נתיב מלא");
